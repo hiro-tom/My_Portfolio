@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+
+{% block title %}メール送信履歴{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="section-title mb-0">メール送信履歴</h2>
+    <p class="text-muted">過去に送信したメールの履歴を確認します</p>
+</div>
+
+<div class="d-flex gap-2 mb-4">
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-primary">
+        <i class="bi bi-arrow-left"></i> 戻る
+    </a>
+    <a href="{% url 'admin_mailer' %}" class="btn btn-primary">
+        <i class="bi bi-envelope"></i> 新規メール作成
+    </a>
+    <a href="{% url 'admin_received_emails' %}" class="btn btn-outline-info">
+        <i class="bi bi-envelope-open"></i> 受信メール
+    </a>
+</div>
+
+<div class="card border-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th style="width: 150px;">送信日時</th>
+                    <th style="width: 120px;">送信者</th>
+                    <th>件名</th>
+                    <th style="width: 200px;">宛先</th>
+                    <th style="width: 100px;">ステータス</th>
+                    <th style="width: 100px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in email_logs %}
+                <tr>
+                    <td>
+                        {% if log.sent_at %}
+                            {{ log.sent_at|date:"Y-m-d H:i" }}
+                        {% else %}
+                            {{ log.created_at|date:"Y-m-d H:i" }}
+                        {% endif %}
+                    </td>
+                    <td>{{ log.sender.username|default:'-' }}</td>
+                    <td>
+                        <strong>{{ log.subject }}</strong>
+                    </td>
+                    <td class="small text-truncate" style="max-width: 200px;">
+                        {{ log.to_addresses|truncatewords:3 }}
+                    </td>
+                    <td>
+                        {% if log.status == 'SENT' %}
+                            <span class="badge bg-success">送信済み</span>
+                        {% elif log.status == 'FAILED' %}
+                            <span class="badge bg-danger">失敗</span>
+                        {% else %}
+                            <span class="badge bg-warning">送信待ち</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#emailModal{{ log.id }}">
+                            <i class="bi bi-eye"></i> 詳細
+                        </button>
+                    </td>
+                </tr>
+                
+                <!-- Modal -->
+                <div class="modal fade" id="emailModal{{ log.id }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">メール詳細</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <dl class="row">
+                                    <dt class="col-sm-3">送信者:</dt>
+                                    <dd class="col-sm-9">{{ log.sender.username }}</dd>
+                                    
+                                    <dt class="col-sm-3">宛先（To）:</dt>
+                                    <dd class="col-sm-9">{{ log.to_addresses }}</dd>
+                                    
+                                    {% if log.cc_addresses %}
+                                    <dt class="col-sm-3">CC:</dt>
+                                    <dd class="col-sm-9">{{ log.cc_addresses }}</dd>
+                                    {% endif %}
+                                    
+                                    {% if log.bcc_addresses %}
+                                    <dt class="col-sm-3">BCC:</dt>
+                                    <dd class="col-sm-9">{{ log.bcc_addresses }}</dd>
+                                    {% endif %}
+                                    
+                                    <dt class="col-sm-3">件名:</dt>
+                                    <dd class="col-sm-9"><strong>{{ log.subject }}</strong></dd>
+                                    
+                                    <dt class="col-sm-3">本文:</dt>
+                                    <dd class="col-sm-9">
+                                        <div class="border rounded p-3" style="white-space: pre-wrap; background-color: #f8f9fa;">{{ log.body }}</div>
+                                    </dd>
+                                    
+                                    <dt class="col-sm-3">ステータス:</dt>
+                                    <dd class="col-sm-9">
+                                        {% if log.status == 'SENT' %}
+                                            <span class="badge bg-success">送信済み</span>
+                                        {% elif log.status == 'FAILED' %}
+                                            <span class="badge bg-danger">失敗</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">送信待ち</span>
+                                        {% endif %}
+                                    </dd>
+                                    
+                                    {% if log.error_message %}
+                                    <dt class="col-sm-3">エラー:</dt>
+                                    <dd class="col-sm-9 text-danger">{{ log.error_message }}</dd>
+                                    {% endif %}
+                                    
+                                    <dt class="col-sm-3">作成日時:</dt>
+                                    <dd class="col-sm-9">{{ log.created_at|date:"Y-m-d H:i:s" }}</dd>
+                                    
+                                    {% if log.sent_at %}
+                                    <dt class="col-sm-3">送信日時:</dt>
+                                    <dd class="col-sm-9">{{ log.sent_at|date:"Y-m-d H:i:s" }}</dd>
+                                    {% endif %}
+                                </dl>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">閉じる</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        送信履歴がありません
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if email_logs.count > 0 %}
+<div class="mt-3 text-muted small">
+    表示件数: {{ email_logs.count }}件（最新100件まで）
+</div>
+{% endif %}
+{% endblock %}

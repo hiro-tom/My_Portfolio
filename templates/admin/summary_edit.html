@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}職務要約編集{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3 class="mb-0">職務要約編集</h3>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="id_content" class="form-label">職務要約 <span class="text-danger">*</span></label>
+                        {{ form.content }}
+                        <small class="form-text text-muted">職務経歴の総括を記載してください</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_strengths" class="form-label">強み</label>
+                        {{ form.strengths }}
+                        <small class="form-text text-muted">強みタグをカンマ区切りで入力してください</small>
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        {{ form.is_public }}
+                        <label class="form-check-label" for="id_is_public">
+                            職務要約を公開
+                        </label>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}ユーザー管理{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="section-title mb-0">ビューアーユーザー管理</h2>
+    <p class="text-muted">登録済みのビューアーユーザーを管理します</p>
+</div>
+
+<a href="{% url 'admin_dashboard' %}" class="btn btn-outline-primary mb-4">
+    <i class="bi bi-arrow-left"></i> 戻る
+</a>
+
+<div class="card border-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>ユーザー名</th>
+                    <th>氏名</th>
+                    <th>組織名</th>
+                    <th>メールアドレス</th>
+                    <th>ステータス</th>
+                    <th>有効期限</th>
+                    <th>作成日</th>
+                    <th style="width: 150px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr>
+                    <td>
+                        <strong>{{ user.username }}</strong>
+                    </td>
+                    <td>
+                        {% if user.approved_request %}
+                            {{ user.approved_request.name }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if user.approved_request %}
+                            {{ user.approved_request.organization }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ user.email }}</td>
+                    <td>
+                        {% if user.is_enabled %}
+                            <span class="badge bg-success">有効</span>
+                        {% else %}
+                            <span class="badge bg-secondary">無効</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if user.expires_at %}
+                            {{ user.expires_at|date:"Y-m-d" }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ user.created_at|date:"Y-m-d" }}</td>
+                    <td>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <a href="{% url 'admin_user_edit' user.id %}" class="btn btn-success btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.85rem;" title="編集">
+                                <i class="bi bi-pencil"></i> 編集
+                            </a>
+                            <a href="{% url 'admin_user_delete' user.id %}" class="btn btn-danger btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.85rem;" title="削除">
+                                <i class="bi bi-trash"></i> 削除
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">
+                        ビューアーユーザーがありません
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

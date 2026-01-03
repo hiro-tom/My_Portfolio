@@ -1,0 +1,915 @@
+import React, { useState, useEffect, useCallback, useMemo, useRef, useTransition, useDeferredValue } from 'react';
+import ReactDOM from 'react-dom/client';
+import axios from 'axios';
+import './webmail.css';
+
+// デバウンス関数
+const debounce = (func, wait) => {
+  let timeout;
+  return (...args) => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => func(...args), wait);
+  };
+};
+
+// CSRF トークンを取得
+function getCSRFToken() {
+  // まずmetaタグから取得を試みる
+  let token = document.querySelector('meta[name="csrf-token"]')?.content;
+  // なければフォーム内のhidden inputから取得
+  if (!token) {
+    token = document.querySelector('[name=csrfmiddlewaretoken]')?.value;
+  }
+  if (token) {
+    axios.defaults.headers.common['X-CSRFToken'] = token;
+    console.log('[CSRF] Token set:', token.substring(0, 10) + '...');
+  } else {
+    console.error('[CSRF] Token not found!');
+  }
+  return token;
+}
+
+// 初期化時に CSRF トークンを設定
+getCSRFToken();
+
+// API リクエストのキャッシュ
+const cache = {
+  folders: null,
+  emails: {},
+  emailDetails: {},
+  lastFetchTime: {},
+};
+
+// キャッシュの有効期限（ミリ秒）
+const CACHE_TTL = 5 * 60 * 1000; // 5分
+
+// キャッシュから取得または有効期限をチェック
+function getCachedData(key, subKey = null) {
+  const cacheKey = subKey ? `${key}_${subKey}` : key;
+  const now = Date.now();
+  
+  if (cache.lastFetchTime[cacheKey] && now - cache.lastFetchTime[cacheKey] < CACHE_TTL) {
+    return subKey ? cache[key]?.[subKey] : cache[key];
+  }
+  return null;
+}
+
+// キャッシュに保存
+function setCachedData(key, data, subKey = null) {
+  const cacheKey = subKey ? `${key}_${subKey}` : key;
+  cache.lastFetchTime[cacheKey] = Date.now();
+  
+  if (subKey) {
+    cache[key] = cache[key] || {};
+    cache[key][subKey] = data;
+  } else {
+    cache[key] = data;
+  }
+}
+
+// タイムアウト付き fetch
+async function fetchWithTimeout(url, options = {}, timeout = 10000) {
+  // options に signal が既に含まれている場合はそれを使用
+  const useProvidedSignal = options.signal;
+  const controller = useProvidedSignal ? null : new AbortController();
+  const timeoutId = useProvidedSignal ? null : setTimeout(() => controller.abort(), timeout);
+  
+  try {
+    const response = await axios.get(url, {
+      ...options,
+      signal: useProvidedSignal || controller.signal,
+      // 4xx/5xxをエラーではなくレスポンスとして返す（後で 401 判定するため）
+      validateStatus: () => true,
+    });
+    console.log('[FETCH_TIMEOUT] Success:', response.status);
+    return response;
+  } catch (error) {
+    console.error('[FETCH_TIMEOUT_ERROR]', error.message, error.code);
+    throw error;
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
+}
+
+// リトライ付き fetch
+async function fetchWithRetry(url, options = {}, maxRetries = 2) {
+  let lastError;
+  
+  for (let i = 0; i <= maxRetries; i++) {
+    try {
+      const response = await fetchWithTimeout(url, options);
+      // 401 レスポンスは API が返した JSON。セッション切れ確定。
+      if (response?.status === 401) {
+        const err = new Error('UNAUTHORIZED');
+        err.status = 401;
+        err.response = response;
+        console.error('[FETCH_401]', 'Session expired or unauthorized');
+        throw err;
+      }
+      return response;
+    } catch (err) {
+      lastError = err;
+      
+      console.error('[FETCH_ERROR]', err.message, 'Status:', err.status || err.response?.status);
+      
+      // 401 は セッション切れなので、即リダイレクト（リトライなし）
+      if (err?.status === 401 || err.response?.status === 401) {
+        throw err;
+      }
+      
+      // ユーザーによるキャンセル（AbortError または ERR_CANCELED）
+      if (err.name === 'AbortError' || err.code === 'ERR_CANCELED' || err.message?.includes('cancel')) {
+        throw err; // キャンセルは即座に throw
+      }
+      
+      // タイムアウト
+      if (err.code === 'ECONNABORTED') {
+        if (i < maxRetries) {
+          await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+          continue;
+        }
+      }
+      
+      // サーバーエラー（5xx）のみリトライ
+      if (err.response?.status >= 500 && i < maxRetries) {
+        await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)));
+        continue;
+      }
+      
+      break;
+    }
+  }
+  
+  throw lastError;
+}
+
+function isLikelyHtmlResponse(res) {
+  const contentType = res?.headers?.['content-type'] || res?.headers?.['Content-Type'] || '';
+  if (typeof res?.data === 'string') {
+    const trimmed = res.data.trim();
+    if (contentType.includes('text/html')) return true;
+    if (trimmed.startsWith('<!DOCTYPE html') || trimmed.startsWith('<html')) return true;
+  }
+  return false;
+}
+
+function redirectToLogin() {
+  const next = `${window.location.pathname}${window.location.search}`;
+  window.location.assign(`/login?next=${encodeURIComponent(next)}`);
+}
+
+// アイコン定義
+const Icons = {
+  folder: '📁',
+  folderOpen: '📂',
+  inbox: '📥',
+  sent: '📤',
+  archive: '📦',
+  trash: '🗑️',
+  star: '⭐',
+  attachment: '📎',
+  search: '🔍',
+  refresh: '🔄',
+  reply: '↩️',
+  forward: '↪️',
+  delete: '❌',
+  read: '✓',
+  unread: '●',
+  chevronDown: '▼',
+  chevronRight: '▶',
+};
+
+// フォルダーツリーを構築（メモ化）
+const buildFolderTree = (() => {
+  let cache = null;
+  let lastFolders = null;
+  
+  return (folders) => {
+    if (lastFolders === folders && cache) {
+      return cache;
+    }
+    
+    const tree = [];
+    const map = {};
+
+    folders.forEach((folder) => {
+      map[folder.name] = { ...folder, children: [] };
+    });
+
+    folders.forEach((folder) => {
+      const node = map[folder.name];
+      const parts = folder.name.split('/');
+
+      if (parts.length === 1) {
+        tree.push(node);
+      } else {
+        const parentName = parts.slice(0, -1).join('/');
+        if (map[parentName]) {
+          map[parentName].children.push(node);
+        } else {
+          tree.push(node);
+        }
+      }
+    });
+
+    lastFolders = folders;
+    cache = tree;
+    return tree;
+  };
+})();
+
+// フォルダーツリーコンポーネント（メモ化）
+const FolderTree = React.memo(({ node, selectedFolder, onSelectFolder, depth = 0 }) => {
+  const [expanded, setExpanded] = useState(depth === 0);
+  const hasChildren = node.children && node.children.length > 0;
+
+  const getFolderIcon = (name) => {
+    if (name.toLowerCase().includes('sent')) return '📤';
+    if (name.toLowerCase().includes('draft')) return '📝';
+    if (name.toLowerCase().includes('trash') || name.toLowerCase().includes('bin')) return '🗑️';
+    if (name.toLowerCase().includes('spam') || name.toLowerCase().includes('junk')) return '⚠️';
+    if (name.toLowerCase().includes('inbox')) return '📥';
+    return '📁';
+  };
+
+  const handleToggle = useCallback(() => setExpanded(prev => !prev), []);
+  const handleSelect = useCallback(() => onSelectFolder(node.name), [onSelectFolder, node.name]);
+
+  return (
+    <div className="folder-item-container" style={{ paddingLeft: `${depth * 12}px` }}>
+      <div className="folder-item-header">
+        {hasChildren && (
+          <button
+            className="folder-expand-btn"
+            onClick={handleToggle}
+            type="button"
+            title={expanded ? '折りたたむ' : '展開'}
+          >
+            {expanded ? Icons.chevronDown : Icons.chevronRight}
+          </button>
+        )}
+        {!hasChildren && <span className="folder-expand-placeholder" />}
+
+        <button
+          className={`folder-item ${selectedFolder === node.name ? 'active' : ''}`}
+          onClick={handleSelect}
+          type="button"
+        >
+          <span className="folder-icon">{getFolderIcon(node.name)}</span>
+          <span className="folder-name">{node.display_name || node.name}</span>
+          {node.unread_count > 0 && (
+            <span className="folder-unread-badge">{node.unread_count}</span>
+          )}
+        </button>
+      </div>
+
+      {hasChildren && expanded && (
+        <div className="folder-children">
+          {node.children.map((child) => (
+            <FolderTree
+              key={child.name}
+              node={child}
+              selectedFolder={selectedFolder}
+              onSelectFolder={onSelectFolder}
+              depth={depth + 1}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
+// メールリストアイテム（メモ化）
+const EmailListItem = React.memo(({ email, selected, onSelect }) => {
+  const date = new Date(email.received_at);
+  const today = new Date();
+  const isToday = date.toDateString() === today.toDateString();
+  const dateStr = isToday ? date.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : date.toLocaleDateString('ja-JP');
+
+  const handleClick = useCallback(() => onSelect(email), [onSelect, email]);
+
+  return (
+    <div
+      className={`email-list-item ${selected ? 'active' : ''} ${!email.is_read ? 'unread' : ''}`}
+      onClick={handleClick}
+      role="button"
+      tabIndex="0"
+      onKeyPress={(e) => e.key === 'Enter' && handleClick()}
+    >
+      <div className="email-list-item-checkbox">
+        <input type="checkbox" readOnly checked={selected} className="email-checkbox" />
+      </div>
+
+      <div className="email-list-item-star">
+        <button className="star-btn" type="button" title="スター">
+          {email.is_flagged ? '⭐' : '☆'}
+        </button>
+      </div>
+
+      <div className="email-list-item-content">
+        <div className="email-list-item-row1">
+          <span className="email-from" title={email.from_address}>
+            {email.from_name || email.from_address.split('@')[0]}
+          </span>
+          <span className="email-date">{dateStr}</span>
+        </div>
+        <div className="email-list-item-row2">
+          <span className="email-subject">{email.subject || '(件名なし)'}</span>
+          {email.has_attachments && <span className="attachment-icon">{Icons.attachment}</span>}
+        </div>
+        <div className="email-list-item-row3">
+          <span className="email-preview">{email.body_preview || email.body || '(プレビューなし)'}</span>
+        </div>
+      </div>
+    </div>
+  );
+});
+
+// メール詳細パネル
+function EmailDetailPane({ email, loading, onReply, onDelete, onMarkAsRead }) {
+  if (!email) {
+    return (
+      <div className="email-detail-empty">
+        <div className="email-detail-empty-icon">📭</div>
+        <div className="email-detail-empty-text">メールを選択してください</div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="email-detail-loading">
+        <div className="spinner"></div>
+        <div className="loading-text">読み込み中...</div>
+      </div>
+    );
+  }
+
+  const date = new Date(email.received_at);
+  const dateStr = date.toLocaleString('ja-JP');
+
+  return (
+    <div className="email-detail">
+      <div className="email-detail-header">
+        <div className="email-detail-subject">
+          <h3>{email.subject || '(件名なし)'}</h3>
+        </div>
+
+        <div className="email-detail-toolbar">
+          <button className="btn-icon" title="スター" type="button">
+            {email.is_flagged ? '⭐' : '☆'}
+          </button>
+          <button className="btn-icon" title="返信" type="button" onClick={onReply}>
+            {Icons.reply}
+          </button>
+          <button className="btn-icon" title="削除" type="button" onClick={onDelete}>
+            {Icons.delete}
+          </button>
+          <button className="btn-icon" title="更新" type="button">
+            {Icons.refresh}
+          </button>
+        </div>
+      </div>
+
+      <div className="email-detail-meta">
+        <div className="meta-row">
+          <span className="meta-label">From:</span>
+          <span className="meta-value">{email.from_name || email.from_address}</span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">To:</span>
+          <span className="meta-value">{email.to_addresses || '-'}</span>
+        </div>
+        <div className="meta-row">
+          <span className="meta-label">Date:</span>
+          <span className="meta-value">{dateStr}</span>
+        </div>
+      </div>
+
+      <div className="email-detail-body">
+        {email.html_body ? (
+          <div className="email-html-body" dangerouslySetInnerHTML={{ __html: email.html_body }} />
+        ) : (
+          <pre className="email-text-body">{email.body || '(本文なし)'}</pre>
+        )}
+      </div>
+
+      {email.attachments && email.attachments.length > 0 && (
+        <div className="email-attachments">
+          <div className="attachments-title">添付ファイル</div>
+          <div className="attachments-list">
+            {email.attachments.map((att, idx) => (
+              <div key={idx} className="attachment-item">
+                <span className="attachment-icon">{Icons.attachment}</span>
+                <span className="attachment-name">{att.name}</span>
+                <span className="attachment-size">({att.size})</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// メインアプリケーション
+function WebMailApp() {
+  const [folders, setFolders] = useState([]);
+  const [selectedFolder, setSelectedFolder] = useState('INBOX');
+  const [emails, setEmails] = useState([]);
+  const [selectedEmail, setSelectedEmail] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [loadingFolders, setLoadingFolders] = useState(true); // フォルダー読み込み中フラグ
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
+  const [emailAddress, setEmailAddress] = useState(''); // メールアドレスを保存
+  
+  // Concurrent 機能：フォルダー切り替えを緊急度低でマーク
+  const [isPending, startTransition] = useTransition();
+  
+  // useDeferredValue：検索クエリの遅延反映（入力は即座、計算は遅延）
+  const deferredSearchQuery = useDeferredValue(debouncedSearchQuery);
+  
+  const abortControllerRef = useRef(null);
+  const searchWorkerRef = useRef(null);
+  const [filteredEmails, setFilteredEmails] = useState([]);
+
+  // フォルダー読み込み（キャッシュ対応）
+  const loadFolders = useCallback(async () => {
+    console.log('[LOAD_FOLDERS] Function called');
+    const cached = getCachedData('folders');
+    if (cached) {
+      console.log('[LOAD_FOLDERS] Using cached:', cached.length, 'folders');
+      setFolders(cached);
+      setError(null);
+      setLoadingFolders(false);
+      return cached;
+    }
+
+    console.log('[LOAD_FOLDERS] Setting loadingFolders to true');
+    setLoadingFolders(true);
+    try {
+      console.log('[LOAD_FOLDERS] Starting fetch...');
+      const res = await fetchWithRetry('/admin/api/mailboxes');
+
+      console.log('[LOAD_FOLDERS] Response received:', res?.status, 'data type:', typeof res?.data, 'data:', res?.data);
+
+      // 未ログイン時は API は 401 JSON を返すようになった
+      if (res?.status === 401) {
+        console.error('[LOAD_FOLDERS] 401 Unauthorized');
+        setError('セッションが切れました。再ログインしてください。');
+        redirectToLogin();
+        return null;
+      }
+
+      // 未ログイン時は login_required により HTML が返る場合がある（302→HTML）。
+      if (isLikelyHtmlResponse(res)) {
+        console.error('[LOAD_FOLDERS] HTML Response detected');
+        setError('セッションが切れました。再ログインしてください。');
+        redirectToLogin();
+        return null;
+      }
+
+      if (!res?.data || typeof res.data !== 'object') {
+        console.error('[LOAD_FOLDERS] Invalid response format:', res);
+        throw new Error('フォルダー取得APIの応答形式が不正です。');
+      }
+
+      console.log('[LOAD_FOLDERS] Response data.success:', res.data.success, 'mailboxes count:', res.data.mailboxes?.length);
+
+      if (res.data.success && res.data.mailboxes) {
+        console.log('[LOAD_FOLDERS] Success! Setting', res.data.mailboxes.length, 'folders');
+        setCachedData('folders', res.data.mailboxes);
+        setFolders(res.data.mailboxes);
+        setError(null);
+        if (res.data.email) {
+          setEmailAddress(res.data.email);
+        }
+        console.log('[LOAD_FOLDERS] Folders state updated');
+        return res.data.mailboxes;
+      }
+
+      console.error('[LOAD_FOLDERS] API returned success=false or no mailboxes');
+      throw new Error(res.data.error || 'フォルダー取得に失敗しました。');
+    } catch (err) {
+      console.error('[LOAD_FOLDERS] Caught error:', err.message, 'status:', err.status, 'full error:', err);
+      
+      // 401 エラーは既に handled
+      if (err.response?.status === 401 || err?.status === 401) {
+        // already redirected
+        return null;
+      }
+      
+      // その他のエラーは画面に表示
+      console.error('[LOAD_FOLDERS] Setting error message');
+      setError(`フォルダー読み込みエラー: ${err.message}`);
+    } finally {
+      console.log('[LOAD_FOLDERS] Finally block - setting loadingFolders to false');
+      setLoadingFolders(false);
+    }
+    console.log('[LOAD_FOLDERS] Returning null');
+    return null;
+  }, []);
+
+  // メール読み込み（キャッシュ対応）
+  const loadEmails = useCallback(async () => {
+    const cached = getCachedData('emails', selectedFolder);
+    if (cached) {
+      setEmails(cached);
+      setSelectedEmail(null);
+      setError(null);
+      return cached;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    // 前のリクエストをキャンセル
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    abortControllerRef.current = new AbortController();
+
+    try {
+      const res = await fetchWithRetry('/admin/api/outlook-emails', {
+        params: { folder: selectedFolder, limit: 100 },
+        signal: abortControllerRef.current.signal,
+      });
+
+      // 401 チェック
+      if (res.status === 401) {
+        setError('セッションが切れました。再ログインしてください。');
+        redirectToLogin();
+        return null;
+      }
+
+      if (isLikelyHtmlResponse(res)) {
+        setError('セッションが切れました。再ログインしてください。');
+        redirectToLogin();
+        return null;
+      }
+
+      if (!res?.data || typeof res.data !== 'object') {
+        throw new Error('メール一覧APIの応答形式が不正です。');
+      }
+
+      if (res.data.success) {
+        const emailData = res.data.emails || [];
+        setCachedData('emails', emailData, selectedFolder);
+        setEmails(emailData);
+        setSelectedEmail(null);
+        setError(null);
+        return emailData;
+      }
+
+      throw new Error(res.data.error || 'メール一覧の取得に失敗しました。');
+    } catch (err) {
+      // 401 は既に処理
+      if (err.response?.status === 401 || err?.status === 401) {
+        return null;
+      }
+      if (err.name !== 'AbortError' && err.code !== 'ERR_CANCELED' && !err.message?.includes('cancel')) {
+        setError(`メール読み込みエラー: ${err.message}`);
+        console.error('Error loading emails:', err);
+      }
+    } finally {
+      setLoading(false);
+    }
+    return null;
+  }, [selectedFolder]);
+
+  // メール詳細読み込み（キャッシュ対応）
+  const loadEmailDetail = useCallback(async (email) => {
+    // 先に選択して UI を更新
+    setSelectedEmail(email);
+
+    const cached = getCachedData('emailDetails', email.uid);
+    if (cached) {
+      setSelectedEmail((prev) => ({
+        ...prev,
+        ...cached,
+      }));
+      setEmailLoading(false);
+      return;
+    }
+
+    setEmailLoading(true);
+    try {
+      const res = await fetchWithRetry(`/admin/api/outlook-emails/${email.uid}`, {
+        params: { folder: selectedFolder },
+      });
+
+      // 401 チェック
+      if (res.status === 401) {
+        setError('セッションが切れました。再ログインしてください。');
+        redirectToLogin();
+        return;
+      }
+
+      if (isLikelyHtmlResponse(res)) {
+        setError('セッションが切れました。再ログインしてください。');
+        redirectToLogin();
+        return;
+      }
+
+      if (!res?.data || typeof res.data !== 'object') {
+        throw new Error('メール詳細APIの応答形式が不正です。');
+      }
+
+      if (res.data.success) {
+        const detail = {
+          body: res.data.email.body || '',
+          html_body: res.data.email.html_body,
+        };
+        setCachedData('emailDetails', detail, email.uid);
+        setSelectedEmail({
+          ...email,
+          ...detail,
+        });
+      } else {
+        throw new Error(res.data.error || 'メール詳細の取得に失敗しました。');
+      }
+    } catch (err) {
+      console.error('Error loading email detail:', err);
+      setSelectedEmail(email);
+    } finally {
+      setEmailLoading(false);
+    }
+  }, [selectedFolder]);
+
+  // 初期化：フォルダーとメール一覧を読み込み
+  useEffect(() => {
+    let isMounted = true;
+    const controller = new AbortController();
+
+    const initialize = async () => {
+      try {
+        console.log('[INITIALIZE] Starting...');
+        const folders = await loadFolders();
+        if (!isMounted) return;
+        
+        console.log('[INITIALIZE] Folders loaded:', folders ? folders.length : 0);
+        
+        if (!folders || folders.length === 0) {
+          console.warn('[INITIALIZE] No folders returned');
+        }
+        
+        await loadEmails();
+        console.log('[INITIALIZE] Emails loaded');
+      } catch (err) {
+        if (!isMounted) return;
+        if (err.name !== 'AbortError' && err.code !== 'ERR_CANCELED' && !err.message?.includes('cancel')) {
+          console.error('[INITIALIZE] Error:', err.message);
+        }
+      }
+    };
+
+    initialize();
+
+    return () => {
+      isMounted = false;
+      controller.abort();
+    };
+  }, [loadFolders, loadEmails]);
+
+  // フォルダー選択変更時：メール一覧を再読み込み（useTransition で優先度低）
+  const handleFolderSelect = useCallback((folderName) => {
+    startTransition(() => {
+      setSelectedFolder(folderName);
+      setDisplayCount(50); // 表示件数をリセット
+    });
+  }, []);
+  
+  // メール選択時に詳細を読み込み
+  const handleSelectEmail = useCallback((email) => {
+    loadEmailDetail(email);
+  }, [loadEmailDetail]);
+
+  // フォルダー変更時に一覧を再取得
+  useEffect(() => {
+    if (selectedFolder) {
+      setDisplayCount(50);
+      loadEmails();
+    }
+  }, [selectedFolder, loadEmails]);
+
+  // Web Worker 初期化
+  useEffect(() => {
+    if (typeof Worker !== 'undefined' && !searchWorkerRef.current) {
+      searchWorkerRef.current = new Worker('/static/email-search.worker.js');
+    }
+    
+    return () => {
+      if (searchWorkerRef.current) {
+        searchWorkerRef.current.terminate();
+        searchWorkerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Web Worker を使った検索フィルタリング
+  useEffect(() => {
+    if (!emails) {
+      setFilteredEmails([]);
+      return;
+    }
+
+    if (!deferredSearchQuery) {
+      setFilteredEmails(emails);
+      return;
+    }
+
+    // Worker が利用可能か確認
+    if (searchWorkerRef.current) {
+      const handleWorkerMessage = (event) => {
+        setFilteredEmails(event.data.results);
+      };
+
+      searchWorkerRef.current.onmessage = handleWorkerMessage;
+      searchWorkerRef.current.postMessage({
+        emails,
+        query: deferredSearchQuery,
+      });
+    } else {
+      // Worker が使えない場合はフォールバック
+      const query = deferredSearchQuery.toLowerCase();
+      const results = emails.filter(
+        (e) =>
+          e.subject.toLowerCase().includes(query) ||
+          (e.from_name || e.from_address).toLowerCase().includes(query)
+      );
+      setFilteredEmails(results);
+    }
+  }, [emails, deferredSearchQuery]);
+
+  // レンダリング最適化：初期表示件数を制限
+  const [displayCount, setDisplayCount] = useState(50);
+  
+  // フィルター変更時に表示件数をリセット
+  useEffect(() => {
+    setDisplayCount(50);
+  }, [filteredEmails]);
+  
+  const displayedEmails = useMemo(() => {
+    return filteredEmails?.slice(0, displayCount) || [];
+  }, [filteredEmails, displayCount]);
+
+  // スクロールで追加読み込み
+  const handleScroll = useCallback((e) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.target;
+    if (scrollHeight - scrollTop <= clientHeight * 1.5 && displayCount < (filteredEmails?.length || 0)) {
+      setDisplayCount(prev => Math.min(prev + 30, filteredEmails?.length || 0));
+    }
+  }, [displayCount, filteredEmails?.length]);
+
+  return (
+    <div className="webmail-container">
+      <div className="webmail-wrapper">
+        {/* サイドバー */}
+        <aside className="webmail-sidebar">
+          <div className="sidebar-header">
+            <h2 className="sidebar-title" title={emailAddress}>
+              📧 {emailAddress || 'メール'}
+            </h2>
+            <button className="btn-compose" type="button" title="新規メール">
+              ✉️ 作成
+            </button>
+          </div>
+
+          <div className="sidebar-folders">
+            {error ? (
+              // エラー優先表示
+              <div className="sidebar-empty">
+                <p style={{ color: '#ef4444', fontSize: '14px', wordBreak: 'break-word', padding: '12px' }}>
+                  <strong>エラー:</strong> {error}
+                </p>
+              </div>
+            ) : folders.length === 0 ? (
+              // フォルダーなし（読み込み中またはエラーなし）
+              <div className="sidebar-empty">
+                {loadingFolders ? (
+                  <p>フォルダーを読み込んでいます...</p>
+                ) : (
+                  <div>
+                    <p style={{ color: '#999', fontSize: '12px' }}>フォルダーがありません</p>
+                    <p style={{ color: '#666', fontSize: '10px', marginTop: '8px' }}>
+                      Debug: loadingFolders={String(loadingFolders)}, folders.length={folders.length}
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              // フォルダー表示
+              buildFolderTree(folders).map((node) => (
+                <FolderTree
+                  key={node.name}
+                  node={node}
+                  selectedFolder={selectedFolder}
+                  onSelectFolder={handleFolderSelect}
+                />
+              ))
+            )}
+          </div>
+
+          <div className="sidebar-footer">
+            <button className="btn-settings" type="button" title="設定">
+              ⚙️ 設定
+            </button>
+          </div>
+        </aside>
+
+        {/* メインコンテンツ */}
+        <div className="webmail-main">
+          {/* メールリスト */}
+          <div className="webmail-list-pane">
+            <div className="list-header">
+              <div className="list-toolbar">
+                <div className="search-box">
+                  <input
+                    type="text"
+                    placeholder="検索..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="search-input"
+                  />
+                </div>
+                <button className="btn-refresh" type="button" onClick={loadEmails} title="更新">
+                  {Icons.refresh}
+                </button>
+              </div>
+              <div className="list-info">
+                <span className="list-count">{filteredEmails.length} 件</span>
+              </div>
+            </div>
+
+            {error && (
+              <div className="error-message" style={{ 
+                padding: '12px', 
+                margin: '8px', 
+                backgroundColor: '#fee', 
+                color: '#c00', 
+                borderRadius: '4px',
+                fontSize: '13px',
+                wordBreak: 'break-word'
+              }}>
+                ⚠️ {error}
+              </div>
+            )}
+
+            {loading ? (
+              <div className="list-loading">
+                <div className="spinner"></div>
+              </div>
+            ) : (filteredEmails?.length ?? 0) === 0 ? (
+              <div className="list-empty">メールがありません</div>
+            ) : (
+              <div className="email-list" onScroll={handleScroll}>
+                {displayedEmails.map((email) => (
+                  <EmailListItem
+                    key={email.uid}
+                    email={email}
+                    selected={selectedEmail?.uid === email.uid}
+                    onSelect={handleSelectEmail}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* メール詳細 */}
+          <div className="webmail-detail-pane">
+            <EmailDetailPane
+              email={selectedEmail}
+              loading={emailLoading}
+              onReply={() => console.log('Reply')}
+              onDelete={() => console.log('Delete')}
+              onMarkAsRead={() => console.log('Mark as read')}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// マウント
+// DOM が完全に読み込まれるまで待機
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeApp);
+} else {
+  initializeApp();
+}
+
+function initializeApp() {
+  const container = document.getElementById('webmail-app');
+  if (!container) {
+    console.error('webmail-app element not found');
+    return;
+  }
+  
+  const root = ReactDOM.createRoot(container);
+  root.render(<WebMailApp />);
+}

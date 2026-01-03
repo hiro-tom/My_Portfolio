@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block title %}資格管理{% endblock %}
+
+{% block content %}
+<h2 class="section-title">資格管理</h2>
+
+<a href="{% url 'admin_dashboard' %}" class="btn btn-secondary mb-3">戻る</a>
+
+<div class="card">
+    <table class="table table-hover mb-0">
+        <thead>
+            <tr>
+                <th>資格名</th>
+                <th>発行者</th>
+                <th>取得日</th>
+                <th>公開</th>
+                <th>表示順</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cert in certifications %}
+            <tr>
+                <td>{{ cert.name }}</td>
+                <td>{{ cert.issuer }}</td>
+                <td>{{ cert.issue_date|date:"Y-m-d" }}</td>
+                <td>
+                    {% if cert.is_public %}
+                        <span class="badge bg-success">公開</span>
+                    {% else %}
+                        <span class="badge bg-secondary">非公開</span>
+                    {% endif %}
+                </td>
+                <td>{{ cert.display_order }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center text-muted">資格がありません</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

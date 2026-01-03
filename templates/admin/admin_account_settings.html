@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+
+{% block title %}管理者設定{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="section-title mb-0">管理者アカウント設定</h2>
+    <p class="text-muted">管理者アカウントの情報を管理します</p>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <!-- アカウント情報 -->
+        <div class="card border-0 mb-4">
+            <div class="card-header bg-white border-bottom">
+                <h5 class="mb-0">アカウント情報</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="username" class="form-label">ユーザー名</label>
+                        <input type="text" class="form-control" id="username" name="username"
+                               value="{{ admin_user.username }}" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="first_name" class="form-label">氏名</label>
+                        <input type="text" class="form-control" id="first_name" name="first_name" 
+                               value="{{ admin_user.first_name }}">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="email" class="form-label">メールアドレス</label>
+                        <input type="email" class="form-control" id="email" name="email" 
+                               value="{{ admin_user.email }}" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-check-circle"></i> 更新
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- パスワード変更 -->
+        <div class="card border-0">
+            <div class="card-header bg-white border-bottom">
+                <h5 class="mb-0">パスワード変更</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    定期的にパスワードを変更することをお勧めします
+                </p>
+                <a href="{% url 'admin_change_password' %}" class="btn btn-warning w-100">
+                    <i class="bi bi-key"></i> パスワード変更
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <!-- アカウント情報パネル -->
+        <div class="card border-0 bg-light">
+            <div class="card-header bg-white border-bottom">
+                <h5 class="mb-0">情報</h5>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-5">ロール:</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge bg-danger">{{ admin_user.get_role_display }}</span>
+                    </dd>
+                    
+                    <dt class="col-sm-5">ステータス:</dt>
+                    <dd class="col-sm-7">
+                        {% if admin_user.is_enabled %}
+                            <span class="badge bg-success">有効</span>
+                        {% else %}
+                            <span class="badge bg-secondary">無効</span>
+                        {% endif %}
+                    </dd>
+                    
+                    <dt class="col-sm-5">作成日:</dt>
+                    <dd class="col-sm-7">{{ admin_user.created_at|date:"Y-m-d H:i" }}</dd>
+                    
+                    <dt class="col-sm-5">更新日:</dt>
+                    <dd class="col-sm-7">{{ admin_user.updated_at|date:"Y-m-d H:i" }}</dd>
+                    
+                    <dt class="col-sm-5">最終ログイン:</dt>
+                    <dd class="col-sm-7">
+                        {% if admin_user.last_login %}
+                            {{ admin_user.last_login|date:"Y-m-d H:i" }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+
+        <!-- セキュリティ情報 -->
+        <div class="card border-0 bg-light mt-4">
+            <div class="card-header bg-white border-bottom">
+                <h5 class="mb-0">セキュリティ</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info small">
+                    <i class="bi bi-shield-check"></i>
+                    管理者アカウントはシステムの最重要アカウントです。
+                    <ul class="mb-0 mt-2">
+                        <li>強固なパスワードを設定してください</li>
+                        <li>定期的にパスワードを変更してください</li>
+                        <li>共有アカウントの使用は避けてください</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-4">
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left"></i> ダッシュボードに戻る
+    </a>
+</div>
+{% endblock %}

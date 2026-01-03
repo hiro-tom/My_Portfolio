@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}管理画面{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2 class="section-title">管理画面</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">待機中の申請</h5>
+                <p class="display-4">{{ pending_requests }}</p>
+            </div>
+            <div class="card-footer bg-white text-center">
+                <a href="{% url 'admin_access_requests_list' %}">管理する</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">アクティブビューアー</h5>
+                <p class="display-4">{{ active_viewers }}</p>
+            </div>
+            <div class="card-footer bg-white text-center">
+                <a href="{% url 'admin_users_list' %}">管理する</a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">登録された案件</h5>
+                <p class="display-4">{{ total_projects }}</p>
+            </div>
+            <div class="card-footer bg-white text-center">
+                <a href="{% url 'admin_projects_list' %}">管理する</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card">
+            <div class="card-body text-center">
+                <h5 class="card-title">未読メール</h5>
+                <p class="display-4">{{ unread_emails }}</p>
+            </div>
+            <div class="card-footer bg-white text-center">
+                <a href="{% url 'admin_gmail_mailbox' %}">確認する</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h3 class="section-title mt-5">ポートフォリオ管理</h3>
+<div class="row">
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_profile_edit' %}" class="btn btn-primary w-100">プロフィール編集</a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_summary_edit' %}" class="btn btn-primary w-100">職務要約編集</a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_skills_list' %}" class="btn btn-primary w-100">スキル管理</a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_projects_list' %}" class="btn btn-primary w-100">案件管理</a>
+    </div>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_management_list' %}" class="btn btn-primary w-100">マネジメント管理</a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_outputs_list' %}" class="btn btn-primary w-100">成果物管理</a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_certifications_list' %}" class="btn btn-primary w-100">資格管理</a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_attachments_list' %}" class="btn btn-primary w-100">添付資料管理</a>
+    </div>
+</div>
+
+<h3 class="section-title mt-5">管理設定</h3>
+<div class="row mb-4">
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_account_settings' %}" class="btn btn-success w-100">
+            <i class="bi bi-gear"></i> アカウント設定
+        </a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_gmail_mailbox' %}" class="btn btn-success w-100">
+            <i class="bi bi-envelope"></i> メールボックス
+        </a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_email_settings' %}" class="btn btn-success w-100">
+            <i class="bi bi-envelope-gear"></i> メール設定
+        </a>
+    </div>
+    <div class="col-md-3 mb-3">
+        <a href="{% url 'admin_audit_logs' %}" class="btn btn-success w-100">
+            <i class="bi bi-file-text"></i> 監査ログ
+        </a>
+    </div>
+</div>
+
+<h3 class="section-title mt-5">ユーザー・申請管理</h3>
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <a href="{% url 'admin_access_requests_list' %}" class="btn btn-warning w-100">閲覧申請管理</a>
+    </div>
+    <div class="col-md-4 mb-3">
+        <a href="{% url 'admin_users_list' %}" class="btn btn-warning w-100">ユーザー管理</a>
+    </div>
+    <div class="col-md-4 mb-3">
+        <a href="{% url 'admin_audit_logs' %}" class="btn btn-warning w-100">監査ログ</a>
+    </div>
+</div>
+
+{% if recent_logs %}
+<h3 class="section-title mt-5">最近の活動</h3>
+<div class="card">
+    <table class="table table-sm mb-0">
+        <thead>
+            <tr>
+                <th>ユーザー</th>
+                <th>アクション</th>
+                <th>日時</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in recent_logs %}
+            <tr>
+                <td>{{ log.user.username|default:'-' }}</td>
+                <td>{{ log.get_action_display }}</td>
+                <td>{{ log.created_at }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

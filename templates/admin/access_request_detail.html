@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+
+{% block title %}申請詳細{% endblock %}
+
+{% block content %}
+<h2 class="section-title">申請詳細</h2>
+
+<a href="{% url 'admin_access_requests_list' %}" class="btn btn-secondary mb-3">戻る</a>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="mb-0">
+            {{ request.name }}
+            {% if request.status == 'PENDING' %}
+                <span class="badge bg-warning">保留中</span>
+            {% elif request.status == 'APPROVED' %}
+                <span class="badge bg-success">承認済</span>
+            {% elif request.status == 'REJECTED' %}
+                <span class="badge bg-danger">却下</span>
+            {% endif %}
+        </h5>
+    </div>
+    <div class="card-body">
+        <table class="table table-borderless">
+            <tr>
+                <td><strong>氏名：</strong></td>
+                <td>{{ request.name }}</td>
+            </tr>
+            <tr>
+                <td><strong>メールアドレス：</strong></td>
+                <td>{{ request.email }}</td>
+            </tr>
+            <tr>
+                <td><strong>組織：</strong></td>
+                <td>{{ request.organization|default:'-' }}</td>
+            </tr>
+            <tr>
+                <td><strong>閲覧目的：</strong></td>
+                <td>{{ request.purpose }}</td>
+            </tr>
+            <tr>
+                <td><strong>申請日時：</strong></td>
+                <td>{{ request.requested_at }}</td>
+            </tr>
+            <tr>
+                <td><strong>処理日時：</strong></td>
+                <td>{{ request.processed_at|default:'-' }}</td>
+            </tr>
+            
+            {% if request.status == 'APPROVED' %}
+            <tr>
+                <td><strong>承認ユーザー：</strong></td>
+                <td>{{ request.approved_user.username }}</td>
+            </tr>
+            <tr>
+                <td><strong>初期パスワード：</strong></td>
+                <td><code>{{ request.initial_password }}</code></td>
+            </tr>
+            {% endif %}
+        </table>
+        
+        {% if request.status == 'PENDING' %}
+        <div class="mt-4">
+            <form method="post" action="{% url 'admin_access_request_approve' request.id %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success">承認</button>
+            </form>
+            <form method="post" action="{% url 'admin_access_request_reject' request.id %}" style="display: inline;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger" onclick="return confirm('本当に却下しますか？');">却下</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

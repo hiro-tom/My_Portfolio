@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}受信メール詳細{% endblock %}
+
+{% block content %}
+<div class="container-fluid my-4">
+    <div class="mb-4">
+        <h2 class="section-title mb-0">受信メール詳細</h2>
+    </div>
+
+    <div class="d-flex gap-2 mb-4">
+        <a href="{% url 'admin_received_emails' %}" class="btn btn-outline-primary">
+            <i class="bi bi-arrow-left"></i> 一覧に戻る
+        </a>
+        <a href="{% url 'admin_mailer' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-reply"></i> 返信作成
+        </a>
+    </div>
+
+    <div class="card border-0">
+        <div class="card-header bg-light">
+            <div class="row">
+                <div class="col-md-8">
+                    <h5 class="mb-0">{{ email.subject }}</h5>
+                </div>
+                <div class="col-md-4 text-end">
+                    <small class="text-muted">
+                        {{ email.received_at|date:"Y年m月d日 H:i:s" }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card-body">
+            <div class="mb-4">
+                <div class="row mb-3">
+                    <div class="col-md-2 fw-bold">
+                        <i class="bi bi-person"></i> 送信者:
+                    </div>
+                    <div class="col-md-10">
+                        {% if email.from_name %}
+                            <strong>{{ email.from_name }}</strong> &lt;{{ email.from_address }}&gt;
+                        {% else %}
+                            {{ email.from_address }}
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if email.to_addresses %}
+                    <div class="row mb-3">
+                        <div class="col-md-2 fw-bold">
+                            <i class="bi bi-person-check"></i> 宛先:
+                        </div>
+                        <div class="col-md-10">
+                            <small class="text-muted">{{ email.to_addresses }}</small>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if email.cc_addresses %}
+                    <div class="row mb-3">
+                        <div class="col-md-2 fw-bold">
+                            <i class="bi bi-person-plus"></i> CC:
+                        </div>
+                        <div class="col-md-10">
+                            <small class="text-muted">{{ email.cc_addresses }}</small>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if email.bcc_addresses %}
+                    <div class="row mb-3">
+                        <div class="col-md-2 fw-bold">
+                            BCC:
+                        </div>
+                        <div class="col-md-10">
+                            <small class="text-muted">{{ email.bcc_addresses }}</small>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <hr>
+
+            <div class="email-body">
+                <div class="bg-light p-4 rounded">
+                    {% if email.html_body %}
+                        {{ email.html_body|safe }}
+                    {% else %}
+                        <pre class="mb-0" style="white-space: pre-wrap; word-wrap: break-word;">{{ email.body }}</pre>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <small class="text-muted">
+                    <i class="bi bi-info-circle"></i> 取得日時: {{ email.fetched_at|date:"Y年m月d日 H:i:s" }}
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .email-body pre {
+        font-family: 'Courier New', monospace;
+        font-size: 0.9rem;
+        color: #333;
+    }
+    
+    .email-body img {
+        max-width: 100%;
+        height: auto;
+    }
+</style>
+{% endblock %}

@@ -1,0 +1,135 @@
+/* Webmail CSS - React Bootstrap 5対応 */
+
+:root {
+  --primary-color: #1e293b;
+  --primary-light: #334155;
+  --secondary-color: #0ea5e9;
+  --accent-color: #f43f5e;
+  --success-color: #10b981;
+  --warning-color: #f59e0b;
+  --border-color: #e2e8f0;
+  --bg-light: #f8fafc;
+}
+
+/* メインコンテナ */
+.webmail-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* スクロール可能な領域を明確に設定 */
+.webmail-container [style*="overflowY"],
+.email-list-scroll,
+.email-detail-scroll {
+  overflow-y: scroll !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+
+/* スクロールバーの表示を強制（メール詳細のみ） */
+.email-detail-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: #888 #f1f1f1;
+}
+
+/* メール一覧のスクロールバーを非表示 */
+.email-list-scroll-hidden {
+  overflow-y: scroll !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* Firefox */
+}
+
+.email-list-scroll-hidden::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Edge */
+}
+
+/* サイドバーのスクロールバーを非表示 */
+.sidebar-scroll {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Edge */
+}
+
+/* ツールバーの高さ調整 */
+.webmail-container .navbar {
+  flex-shrink: 0;
+}
+
+/* リストグループのカスタマイズ */
+.list-group-item {
+  transition: all 0.2s ease;
+}
+
+.list-group-item:hover {
+  background-color: var(--bg-light);
+}
+
+.list-group-item.active {
+  background-color: #0d6efd;
+  border-color: #0d6efd;
+}
+
+/* 未読メールを太字に */
+.list-group-item.fw-bold {
+  font-weight: 600 !important;
+}
+
+/* メール本文のスタイル */
+.webmail-container pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  .webmail-container .col {
+    border-right: none !important;
+    border-bottom: 1px solid var(--border-color);
+  }
+}
+
+/* スクロール可能な要素のスタイル */
+div[style*="overflowY"] {
+  scrollbar-width: auto;
+  scrollbar-color: #888 #f1f1f1;
+}
+
+/* スクロールバーのカスタマイズ */
+.webmail-container ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.webmail-container ::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.webmail-container ::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 6px;
+  border: 2px solid #f1f1f1;
+}
+
+.webmail-container ::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+/* Firefox用スクロールバー */
+* {
+  scrollbar-width: auto;
+  scrollbar-color: #888 #f1f1f1;
+}
+
+/* サイドバーの右側の縦線 */
+.sidebar-divider {
+  border-right: 2px solid #cbd5e1;
+}

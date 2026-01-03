@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block title %}閲覧申請管理{% endblock %}
+
+{% block content %}
+<h2 class="section-title">閲覧申請管理</h2>
+
+<a href="{% url 'admin_dashboard' %}" class="btn btn-secondary mb-3">戻る</a>
+
+<div class="card">
+    <table class="table table-hover mb-0">
+        <thead>
+            <tr>
+                <th>氏名</th>
+                <th>メールアドレス</th>
+                <th>ステータス</th>
+                <th>申請日</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for request in requests %}
+            <tr>
+                <td>{{ request.name }}</td>
+                <td>{{ request.email }}</td>
+                <td>
+                    {% if request.status == 'PENDING' %}
+                        <span class="badge bg-warning">保留中</span>
+                    {% elif request.status == 'APPROVED' %}
+                        <span class="badge bg-success">承認済</span>
+                    {% elif request.status == 'REJECTED' %}
+                        <span class="badge bg-danger">却下</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ request.get_status_display }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ request.requested_at|date:"Y-m-d H:i" }}</td>
+                <td>
+                    <a href="{% url 'admin_access_request_detail' request.id %}" class="btn btn-sm btn-outline-primary">詳細</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center text-muted">申請がありません</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

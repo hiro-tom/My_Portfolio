@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}スキル管理{% endblock %}
+
+{% block content %}
+<h2 class="section-title">スキル管理</h2>
+
+<div class="mb-3">
+    <a href="{% url 'admin_skill_new' %}" class="btn btn-primary">新規追加</a>
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">戻る</a>
+</div>
+
+<div class="card">
+    <table class="table table-hover mb-0">
+        <thead>
+            <tr>
+                <th>スキル名</th>
+                <th>カテゴリ</th>
+                <th>レベル</th>
+                <th>経験年数</th>
+                <th>公開</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for skill in skills %}
+            <tr>
+                <td>{{ skill.name }}</td>
+                <td>{{ skill.category.name }}</td>
+                <td>
+                    {% for i in "12345" %}
+                        {% if forloop.counter <= skill.level %}<i class="bi bi-star-fill"></i>{% else %}<i class="bi bi-star"></i>{% endif %}
+                    {% endfor %}
+                </td>
+                <td>{{ skill.years_experience }}年</td>
+                <td>
+                    {% if skill.is_public %}
+                        <span class="badge bg-success">公開</span>
+                    {% else %}
+                        <span class="badge bg-secondary">非公開</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{% url 'admin_skill_edit' skill.id %}" class="btn btn-sm btn-outline-primary">編集</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center text-muted">スキルがありません</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

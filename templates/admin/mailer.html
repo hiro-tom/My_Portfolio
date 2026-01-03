@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+
+{% block title %}メール作成{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="section-title mb-0">メール作成・送信</h2>
+    <p class="text-muted">ユーザーや関係者にメールを送信します</p>
+</div>
+
+<div class="d-flex gap-2 mb-4">
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-primary">
+        <i class="bi bi-arrow-left"></i> 戻る
+    </a>
+    <a href="{% url 'admin_mailer_history' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-clock-history"></i> 送信履歴
+    </a>
+    <a href="{% url 'admin_received_emails' %}" class="btn btn-outline-info">
+        <i class="bi bi-envelope-open"></i> 受信メール
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-9">
+        <div class="card border-0">
+            <div class="card-header bg-white border-bottom">
+                <h5 class="mb-0"><i class="bi bi-envelope"></i> メール作成</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="id_to_addresses" class="form-label">{{ form.to_addresses.label }} <span class="text-danger">*</span></label>
+                        {{ form.to_addresses }}
+                        {% if form.to_addresses.help_text %}
+                            <small class="text-muted">{{ form.to_addresses.help_text }}</small>
+                        {% endif %}
+                        {% if form.to_addresses.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.to_addresses.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_cc_addresses" class="form-label">{{ form.cc_addresses.label }}</label>
+                        {{ form.cc_addresses }}
+                        {% if form.cc_addresses.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.cc_addresses.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_bcc_addresses" class="form-label">{{ form.bcc_addresses.label }}</label>
+                        {{ form.bcc_addresses }}
+                        {% if form.bcc_addresses.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.bcc_addresses.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_subject" class="form-label">{{ form.subject.label }} <span class="text-danger">*</span></label>
+                        {{ form.subject }}
+                        {% if form.subject.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.subject.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_body" class="form-label">{{ form.body.label }} <span class="text-danger">*</span></label>
+                        {{ form.body }}
+                        {% if form.body.errors %}
+                            <div class="invalid-feedback d-block">
+                                {% for error in form.body.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-send"></i> 送信
+                        </button>
+                        <a href="{% url 'admin_dashboard' %}" class="btn btn-outline-secondary">
+                            <i class="bi bi-x-circle"></i> キャンセル
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <!-- 送信元情報 -->
+        <div class="card border-0 bg-light mb-3">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0">送信元情報</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row small mb-0">
+                    <dt class="col-12">送信者:</dt>
+                    <dd class="col-12">{{ email_settings.from_name }}</dd>
+                    
+                    <dt class="col-12">メールアドレス:</dt>
+                    <dd class="col-12 text-break">{{ email_settings.from_email }}</dd>
+                    
+                    <dt class="col-12">SMTPサーバー:</dt>
+                    <dd class="col-12 text-break">{{ email_settings.smtp_host }}</dd>
+                </dl>
+            </div>
+        </div>
+        
+        <!-- ヒント -->
+        <div class="card border-0 bg-light">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="mb-0">使い方</h6>
+            </div>
+            <div class="card-body">
+                <ul class="small mb-0">
+                    <li>複数の宛先はカンマ区切りで入力</li>
+                    <li>CCは送信先が見えるコピー</li>
+                    <li>BCCは他の受信者に見えないコピー</li>
+                    <li>件名と本文は必須です</li>
+                    <li>送信後は履歴に記録されます</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

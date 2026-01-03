@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+
+{% block title %}案件管理{% endblock %}
+
+{% block content %}
+<h2 class="section-title">案件実績管理</h2>
+
+<div class="mb-3">
+    <a href="{% url 'admin_project_new' %}" class="btn btn-primary">新規追加</a>
+    <a href="{% url 'admin_dashboard' %}" class="btn btn-secondary">戻る</a>
+</div>
+
+<div class="card">
+    <table class="table table-hover mb-0">
+        <thead>
+            <tr>
+                <th>案件名</th>
+                <th>期間</th>
+                <th>会社名</th>
+                <th>立場</th>
+                <th>公開</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for project in projects %}
+            <tr>
+                <td><strong>{{ project.name }}</strong></td>
+                <td>{{ project.start_date|date:"Y.m" }} - {{ project.end_date|date:"Y.m" }}</td>
+                <td>{{ project.company }}</td>
+                <td>{{ project.position }}</td>
+                <td>
+                    {% if project.is_public %}
+                        <span class="badge bg-success">公開</span>
+                    {% else %}
+                        <span class="badge bg-secondary">非公開</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{% url 'admin_project_edit' project.id %}" class="btn btn-sm btn-outline-primary">編集</a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="6" class="text-center text-muted">案件がありません</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

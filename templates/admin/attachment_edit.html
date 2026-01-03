@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}添付資料編集{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3 class="mb-0">{% if attachment %}添付資料編集{% else %}添付資料新規追加{% endif %}</h3>
+            </div>
+            <div class="card-body p-4">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="id_title" class="form-label">タイトル <span class="text-danger">*</span></label>
+                        {{ form.title }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_file" class="form-label">ファイル <span class="text-danger">*</span></label>
+                        {{ form.file }}
+                        <small class="form-text text-muted">PDF形式のファイルをアップロードしてください</small>
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        {{ form.is_public }}
+                        <label class="form-check-label" for="id_is_public">
+                            公開
+                        </label>
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        {{ form.allow_download }}
+                        <label class="form-check-label" for="id_allow_download">
+                            ダウンロード許可
+                        </label>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_expires_on" class="form-label">有効期限</label>
+                        {{ form.expires_on }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_display_order" class="form-label">表示順</label>
+                        {{ form.display_order }}
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <a href="{% url 'admin_attachments_list' %}" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if project %}案件編集{% else %}案件新規追加{% endif %}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-10 offset-md-1">
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3 class="mb-0">{% if project %}案件編集{% else %}案件新規追加{% endif %}</h3>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="id_name" class="form-label">案件名 <span class="text-danger">*</span></label>
+                            {{ form.name }}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="id_company" class="form-label">会社名 <span class="text-danger">*</span></label>
+                            {{ form.company }}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="id_start_date" class="form-label">開始日 <span class="text-danger">*</span></label>
+                            {{ form.start_date }}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="id_end_date" class="form-label">終了日 <span class="text-danger">*</span></label>
+                            {{ form.end_date }}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="id_position" class="form-label">立場</label>
+                            {{ form.position }}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_team_size" class="form-label">チーム規模</label>
+                        {{ form.team_size }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_overview" class="form-label">概要 <span class="text-danger">*</span></label>
+                        {{ form.overview }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_challenge" class="form-label">課題</label>
+                        {{ form.challenge }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_implementation" class="form-label">施策（実施内容）</label>
+                        {{ form.implementation }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_achievement" class="form-label">成果（定量/定性）</label>
+                        {{ form.achievement }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_phases" class="form-label">担当フェーズ</label>
+                        {{ form.phases }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_notes" class="form-label">補足/アピール</label>
+                        {{ form.notes }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_tags" class="form-label">使用技術</label>
+                        {{ form.tags }}
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        {{ form.is_public }}
+                        <label class="form-check-label" for="id_is_public">
+                            公開
+                        </label>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_display_order" class="form-label">表示順</label>
+                        {{ form.display_order }}
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <a href="{% url 'admin_projects_list' %}" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

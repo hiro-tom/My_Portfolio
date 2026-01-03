@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}スキル編集{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card mt-4">
+            <div class="card-header">
+                <h3 class="mb-0">{% if skill %}スキル編集{% else %}スキル新規追加{% endif %}</h3>
+            </div>
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    
+                    <div class="mb-3">
+                        <label for="id_category" class="form-label">カテゴリ <span class="text-danger">*</span></label>
+                        {{ form.category }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_name" class="form-label">スキル名 <span class="text-danger">*</span></label>
+                        {{ form.name }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_years_experience" class="form-label">経験年数</label>
+                        {{ form.years_experience }}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_level" class="form-label">レベル（1-5） <span class="text-danger">*</span></label>
+                        {{ form.level }}
+                    </div>
+                    
+                    <div class="mb-3 form-check">
+                        {{ form.is_public }}
+                        <label class="form-check-label" for="id_is_public">
+                            公開
+                        </label>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="id_display_order" class="form-label">表示順</label>
+                        {{ form.display_order }}
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <a href="{% url 'admin_skills_list' %}" class="btn btn-secondary">キャンセル</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

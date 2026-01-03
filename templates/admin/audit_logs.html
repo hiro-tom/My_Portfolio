@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block title %}監査ログ{% endblock %}
+
+{% block content %}
+<h2 class="section-title">監査ログ</h2>
+
+<a href="{% url 'admin_dashboard' %}" class="btn btn-warning mb-3">戻る</a>
+
+<div class="card">
+    <table class="table table-hover mb-0">
+        <thead>
+            <tr>
+                <th>日時</th>
+                <th>ユーザー</th>
+                <th>アクション</th>
+                <th>対象タイプ</th>
+                <th>IPアドレス</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td>{{ log.user.username|default:'-' }}</td>
+                <td>{{ log.get_action_display }}</td>
+                <td>{{ log.target_type|default:'-' }}</td>
+                <td><code>{{ log.ip_address|default:'-' }}</code></td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" class="text-center text-muted">ログがありません</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

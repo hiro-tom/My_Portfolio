@@ -1,0 +1,424 @@
+{% extends 'base.html' %}
+
+{% block title %}ポートフォリオ{% endblock %}
+
+{% block content %}
+<div class="container mt-5">
+    <!-- プロフィールセクション -->
+    {% if profile %}
+    <section class="mb-5" id="profile">
+        <div class="card border-top border-3 border-primary">
+            <div class="card-header bg-light border-0 pt-4 pb-0">
+                <h2 class="h3 mb-0">プロフィール</h2>
+            </div>
+            <div class="card-body pt-4">
+                <div class="row">
+                    <div class="col-md-8">
+                        <h3 class="display-6">{{ profile.name }}</h3>
+                        {% if profile.catchphrase %}
+                        <p class="lead text-muted mb-3">{{ profile.catchphrase }}</p>
+                        {% endif %}
+                        
+                        <div class="row mt-4">
+                            {% if profile.current_position %}
+                            <div class="col-md-6 mb-3">
+                                <strong class="text-muted">現職：</strong>
+                                <span>{{ profile.current_position }}</span>
+                            </div>
+                            {% endif %}
+                            {% if profile.years_experience %}
+                            <div class="col-md-6 mb-3">
+                                <strong class="text-muted">経験年数：</strong>
+                                <span>{{ profile.years_experience }}年</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        {% if profile.prefecture %}
+                        <p class="mb-3">
+                            <strong class="text-muted">居住地：</strong>
+                            {{ profile.prefecture }}
+                        </p>
+                        {% endif %}
+                        
+                        {% if profile.bio %}
+                        <p class="text-secondary" style="white-space: pre-wrap; line-height: 1.8;">{{ profile.bio }}</p>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="col-md-4">
+                        {% if profile.photo %}
+                        <div class="mb-4">
+                            <img src="{{ profile.photo.url }}" alt="{{ profile.name }}" class="img-fluid rounded shadow-sm" style="max-height: 300px; object-fit: cover;">
+                        </div>
+                        {% endif %}
+                        
+                        {% if profile.github_url or profile.linkedin_url or profile.portfolio_url %}
+                        <div class="card bg-light border-0">
+                            <div class="card-body">
+                                <h5 class="card-title">外部リンク</h5>
+                                <div class="list-unstyled">
+                                    {% if profile.github_url %}
+                                    <div class="mb-2">
+                                        <a href="{{ profile.github_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-dark w-100 text-start">
+                                            <i class="bi bi-github"></i> GitHub
+                                        </a>
+                                    </div>
+                                    {% endif %}
+                                    {% if profile.linkedin_url %}
+                                    <div class="mb-2">
+                                        <a href="{{ profile.linkedin_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-info w-100 text-start">
+                                            <i class="bi bi-linkedin"></i> LinkedIn
+                                        </a>
+                                    </div>
+                                    {% endif %}
+                                    {% if profile.portfolio_url %}
+                                    <div class="mb-2">
+                                        <a href="{{ profile.portfolio_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary w-100 text-start">
+                                            <i class="bi bi-link-45deg"></i> ポートフォリオ
+                                        </a>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    
+    <!-- 職務要約セクション -->
+    {% if summary %}
+    <section class="mb-5" id="summary">
+        <div class="card border-top border-3 border-primary">
+            <div class="card-header bg-light border-0 pt-4 pb-0">
+                <h2 class="h3 mb-0">職務要約</h2>
+            </div>
+            <div class="card-body pt-4">
+                <p class="text-secondary" style="white-space: pre-wrap; line-height: 1.8;">{{ summary.content }}</p>
+                
+                {% if strengths_list %}
+                <div class="mt-4">
+                    <h5>強み</h5>
+                    <div class="mt-2">
+                        {% for strength in strengths_list %}
+                        <span class="badge bg-info me-2 mb-2">{{ strength }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    
+    <!-- スキルセクション -->
+    {% if skill_categories %}
+    <section class="mb-5" id="skills">
+        <div class="card border-top border-3 border-primary">
+            <div class="card-header bg-light border-0 pt-4 pb-0">
+                <h2 class="h3 mb-0">スキル</h2>
+            </div>
+            <div class="card-body pt-4">
+                <div class="row">
+                    {% for category in skill_categories %}
+                    {% if category.public_skills %}
+                    <div class="col-md-6 mb-4">
+                        <h5 class="mb-3">{{ category.name }}</h5>
+                        <div class="list-unstyled">
+                            {% for skill in category.public_skills %}
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold">{{ skill.name }}</span>
+                                    <small class="text-muted">
+                                        {% if skill.years_experience %}{{ skill.years_experience }}年{% endif %}
+                                    </small>
+                                </div>
+                                <div class="progress" style="height: 1rem;">
+                                    <div class="progress-bar bg-success" role="progressbar" 
+                                         style="width: {{ skill.level|add:0 }}0%"
+                                         aria-valuenow="{{ skill.level }}" aria-valuemin="1" aria-valuemax="5">
+                                    </div>
+                                </div>
+                                <small class="text-muted">レベル {{ skill.level }}/5</small>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    
+    <!-- 案件実績セクション -->
+    {% if projects %}
+    <section class="mb-5" id="projects">
+        <div class="card border-top border-3 border-primary">
+            <div class="card-header bg-light border-0 pt-4 pb-0">
+                <h2 class="h3 mb-0">案件実績</h2>
+            </div>
+            <div class="card-body pt-4">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>期間</th>
+                                <th>案件名</th>
+                                <th>会社名</th>
+                                <th>立場</th>
+                                <th>チーム規模</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for project in projects %}
+                            <tr class="cursor-pointer" data-bs-toggle="collapse" 
+                                data-bs-target="#project-{{ project.id }}" aria-expanded="false">
+                                <td class="text-nowrap">
+                                    {{ project.start_date|date:"Y.m" }} 〜 {{ project.end_date|date:"Y.m" }}
+                                </td>
+                                <td class="fw-bold">{{ project.name }}</td>
+                                <td>{{ project.company }}</td>
+                                <td>{{ project.position }}</td>
+                                <td class="text-center">{{ project.team_size }}名</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" 
+                                            data-bs-target="#project-{{ project.id }}">
+                                        詳細
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="6" class="p-0 border-0">
+                                    <div class="collapse" id="project-{{ project.id }}">
+                                        <div class="card card-body border-0 bg-light">
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    {% if project.overview %}
+                                                    <div class="mb-3">
+                                                        <h6 class="fw-bold">概要</h6>
+                                                        <p class="text-secondary">{{ project.overview }}</p>
+                                                    </div>
+                                                    {% endif %}
+                                                    
+                                                    {% if project.challenge %}
+                                                    <div class="mb-3">
+                                                        <h6 class="fw-bold">課題</h6>
+                                                        <p class="text-secondary">{{ project.challenge }}</p>
+                                                    </div>
+                                                    {% endif %}
+                                                </div>
+                                                <div class="col-md-6">
+                                                    {% if project.implementation %}
+                                                    <div class="mb-3">
+                                                        <h6 class="fw-bold">施策</h6>
+                                                        <p class="text-secondary">{{ project.implementation }}</p>
+                                                    </div>
+                                                    {% endif %}
+                                                    
+                                                    {% if project.achievement %}
+                                                    <div class="mb-3">
+                                                        <h6 class="fw-bold">成果</h6>
+                                                        <p class="text-secondary">{{ project.achievement }}</p>
+                                                    </div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                            
+                                            {% if project.tags.all %}
+                                            <div class="mt-3">
+                                                <h6 class="fw-bold">使用技術</h6>
+                                                <div>
+                                                    {% for tag in project.tags.all %}
+                                                    <span class="badge bg-secondary me-1 mb-1">{{ tag.name }}</span>
+                                                    {% endfor %}
+                                                </div>
+                                            </div>
+                                            {% endif %}
+                                            
+                                            {% if project.phases or project.notes %}
+                                            <hr class="my-3">
+                                            {% endif %}
+                                            
+                                            {% if project.phases %}
+                                            <div class="mb-3">
+                                                <h6 class="fw-bold">担当フェーズ</h6>
+                                                <p class="text-secondary">{{ project.phases }}</p>
+                                            </div>
+                                            {% endif %}
+                                            
+                                            {% if project.notes %}
+                                            <div class="mb-3">
+                                                <h6 class="fw-bold">補足/アピール</h6>
+                                                <p class="text-secondary">{{ project.notes }}</p>
+                                            </div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    
+    <!-- マネジメント実績セクション -->
+    {% if management %}
+    <section class="mb-5" id="management">
+        <div class="card border-top border-3 border-primary">
+            <div class="card-header bg-light border-0 pt-4 pb-0">
+                <h2 class="h3 mb-0">マネジメント実績</h2>
+            </div>
+            <div class="card-body pt-4">
+                <div class="row">
+                    {% for item in management %}
+                    <div class="col-md-6 mb-4">
+                        <div class="border-start border-4 border-success ps-3">
+                            <h5 class="mb-2">{{ item.title }}</h5>
+                            <p class="text-muted mb-2">
+                                <strong>マネジメント人数：</strong>{{ item.num_managed }}名
+                            </p>
+                            <p class="text-secondary">{{ item.description }}</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    
+    <!-- 成果物・資格セクション -->
+    <div class="row mb-5">
+        {% if outputs %}
+        <div class="col-lg-6">
+            <section id="outputs">
+                <div class="card border-top border-3 border-primary">
+                    <div class="card-header bg-light border-0 pt-4 pb-0">
+                        <h2 class="h3 mb-0">成果物</h2>
+                    </div>
+                    <div class="card-body pt-4">
+                        <div class="list-unstyled">
+                            {% for output in outputs %}
+                            <div class="mb-3 pb-3 border-bottom">
+                                <h5 class="mb-1">
+                                    {% if output.url %}
+                                    <a href="{{ output.url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                                        {{ output.title }} <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                    {% else %}
+                                    {{ output.title }}
+                                    {% endif %}
+                                </h5>
+                                <small class="text-muted d-block mb-2">{{ output.get_output_type_display }}</small>
+                                <p class="text-secondary mb-0">{{ output.description }}</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        {% endif %}
+
+        {% if certifications %}
+        <div class="col-lg-6">
+            <section id="certifications">
+                <div class="card border-top border-3 border-primary">
+                    <div class="card-header bg-light border-0 pt-4 pb-0">
+                        <h2 class="h3 mb-0">資格</h2>
+                    </div>
+                    <div class="card-body pt-4">
+                        <div class="list-unstyled">
+                            {% for cert in certifications %}
+                            <div class="mb-3 pb-3 border-bottom">
+                                <h5 class="mb-1">
+                                    {% if cert.credential_url %}
+                                    <a href="{{ cert.credential_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                                        {{ cert.name }} <i class="bi bi-box-arrow-up-right"></i>
+                                    </a>
+                                    {% else %}
+                                    {{ cert.name }}
+                                    {% endif %}
+                                </h5>
+                                <small class="text-muted d-block">{{ cert.issuer }} - {{ cert.issue_date|date:"Y年m月" }}</small>
+                                {% if cert.expiry_date %}
+                                <small class="text-danger d-block">有効期限: {{ cert.expiry_date|date:"Y年m月" }}</small>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- 添付資料セクション -->
+    {% if attachments %}
+    <section class="mb-5" id="attachments">
+        <div class="card border-top border-3 border-primary">
+            <div class="card-header bg-light border-0 pt-4 pb-0">
+                <h2 class="h3 mb-0">添付資料</h2>
+            </div>
+            <div class="card-body pt-4">
+                <div class="row">
+                    {% for attachment in attachments %}
+                    <div class="col-md-6 mb-3">
+                        <div class="card border-0 bg-light">
+                            <div class="card-body">
+                                <h5 class="card-title">
+                                    <i class="bi bi-file-pdf text-danger"></i>
+                                    {{ attachment.title }}
+                                </h5>
+                                <div class="mt-3">
+                                    <a href="{% url 'attachment_view' attachment.id %}" class="btn btn-sm btn-outline-primary me-2" target="_blank">
+                                        <i class="bi bi-eye"></i> 表示
+                                    </a>
+                                    {% if attachment.allow_download %}
+                                    <a href="{% url 'attachment_download' attachment.id %}" class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-download"></i> ダウンロード
+                                    </a>
+                                    {% endif %}
+                                </div>
+                                {% if attachment.expires_on %}
+                                <small class="text-muted d-block mt-2">
+                                    有効期限: {{ attachment.expires_on|date:"Y年m月d日" }}
+                                </small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+</div>
+
+<style>
+    .cursor-pointer {
+        cursor: pointer;
+    }
+    
+    .cursor-pointer:hover {
+        background-color: #f5f5f5 !important;
+    }
+    
+    .card-header {
+        border-bottom: 1px solid #dee2e6;
+    }
+</style>
+{% endblock %}
