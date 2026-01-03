@@ -78,7 +78,7 @@ function FolderTreeItem({ folder, selectedFolder, onSelect, depth = 0 }) {
 }
 
 // メールリストアイテム
-function EmailListItem({ email, isSelected, onSelect }) {
+function EmailListItem({ email, isSelected, onSelect, isCheckboxSelected, onToggleCheckbox }) {
   const date = new Date(email.received_at);
   const today = new Date();
   const isToday = date.toDateString() === today.toDateString();
@@ -90,23 +90,31 @@ function EmailListItem({ email, isSelected, onSelect }) {
     <ListGroup.Item
       action
       active={isSelected}
-      onClick={() => onSelect(email)}
-      className={`py-2 px-3 ${!email.is_read ? 'fw-bold' : ''}`}
+      className={`py-2 px-3 ${!email.is_read ? 'fw-bold' : ''} d-flex align-items-start gap-2`}
       style={{ cursor: 'pointer', borderLeft: isSelected ? '3px solid #0d6efd' : 'none' }}
     >
-      <div className="d-flex justify-content-between align-items-start mb-1">
-        <div className="text-truncate flex-grow-1 me-2">
-          {email.from_name || email.from_address}
-        </div>
+      <input
+        type="checkbox"
+        checked={isCheckboxSelected}
+        onChange={() => onToggleCheckbox(email.uid)}
+        onClick={(e) => e.stopPropagation()}
+        style={{ marginTop: '4px', cursor: 'pointer' }}
+      />
+      <div className="flex-grow-1 min-width-0" onClick={() => onSelect(email)} style={{ cursor: 'pointer' }}>
+        <div className="d-flex justify-content-between align-items-start mb-1">
+          <div className="text-truncate flex-grow-1 me-2">
+            {email.from_name || email.from_address}
+          </div>
         <small className="text-muted text-nowrap">{dateStr}</small>
-      </div>
-      <div className="text-truncate small mb-1">{email.subject || '(件名なし)'}</div>
-      <div className="text-truncate small text-muted">
-        {email.body_preview || email.body?.substring(0, 100) || ''}
-      </div>
-      <div className="d-flex gap-1 mt-1">
-        {email.has_attachments && <span className="text-muted small">📎</span>}
-        {email.is_flagged && <span>⭐</span>}
+        </div>
+        <div className="text-truncate small mb-1">{email.subject || '(件名なし)'}</div>
+        <div className="text-truncate small text-muted">
+          {email.body_preview || email.body?.substring(0, 100) || ''}
+        </div>
+        <div className="d-flex gap-1 mt-1">
+          {email.has_attachments && <span className="text-muted small">📎</span>}
+          {email.is_flagged && <span>⭐</span>}
+        </div>
       </div>
     </ListGroup.Item>
   );
@@ -191,6 +199,9 @@ function WebMailApp() {
   const [loadingEmail, setLoadingEmail] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedEmails, setSelectedEmails] = useState(new Set());
+  const [emailListWidth, setEmailListWidth] = useState(33); // デフォルト33%
+  const [isResizing, setIsResizing] = useState(false);
 
   // フォルダーツリー構築
   const buildFolderTree = (folders) => {
@@ -278,6 +289,94 @@ function WebMailApp() {
     }
   }, [selectedFolder]);
 
+  // すべて選択
+  const selectAllEmails = () => {
+    const allUids = new Set(filteredEmails.map(email => email.uid));
+    setSelectedEmails(allUids);
+  };
+
+  // 選択解除
+  const clearSelection = () => {
+    setSelectedEmails(new Set());
+  };
+
+  // 個別選択
+  const toggleEmailSelection = (uid) => {
+    const newSelected = new Set(selectedEmails);
+    if (newSelected.has(uid)) {
+      newSelected.delete(uid);
+    } else {
+      newSelected.add(uid);
+    }
+    setSelectedEmails(newSelected);
+  };
+
+  // 削除
+  const deleteSelectedEmails = async () => {
+    if (selectedEmails.size === 0) {
+      alert('削除するメールを選択してください');
+      return;
+    }
+    
+    if (!confirm(`${selectedEmails.size}件のメールを削除しますか？`)) {
+      return;
+    }
+
+    try {
+      for (const uid of selectedEmails) {
+        await axios.delete(`/admin/api/outlook-emails/${uid}`, {
+          params: { folder: selectedFolder }
+        }).catch(err => console.log('削除エラー:', err));
+      }
+      setSelectedEmails(new Set());
+      loadEmails();
+      alert('削除しました');
+    } catch (err) {
+      console.error('削除エラー:', err);
+      alert('削除に失敗しました');
+    }
+  };
+
+  // リサイザー開始
+  const handleResizerMouseDown = () => {
+    setIsResizing(true);
+  };
+
+  // マウスムーブでリサイズ
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMouseMove = (e) => {
+      const container = document.querySelector('.webmail-container');
+      if (!container) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const relativeX = e.clientX - containerRect.left;
+      const containerWidth = containerRect.width;
+      
+      // sidebar幅の約170px + 新幅を計算
+      const sidebarWidth = 170;
+      const newEmailListWidth = ((relativeX - sidebarWidth) / (containerWidth - sidebarWidth)) * 100;
+      
+      // 20%から60%の範囲に制限
+      if (newEmailListWidth >= 20 && newEmailListWidth <= 60) {
+        setEmailListWidth(newEmailListWidth);
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing]);
+
   // 初期化
   useEffect(() => {
     loadFolders();
@@ -288,6 +387,7 @@ function WebMailApp() {
     if (selectedFolder) {
       loadEmails();
       setSelectedEmail(null);
+      setSelectedEmails(new Set());
     }
   }, [selectedFolder, loadEmails]);
 
@@ -309,11 +409,28 @@ function WebMailApp() {
     <Container fluid className="webmail-container p-0 d-flex flex-column" style={{ height: '100%' }}>
       {/* ツールバー */}
       <Navbar bg="light" className="border-bottom px-3 py-2 flex-shrink-0">
+        <Button variant="outline-secondary" size="sm" className="me-2" onClick={loadEmails}>
+          🔄 更新
+        </Button>
         <Button variant="primary" size="sm" className="me-2">
           ✉️ 新規作成
         </Button>
-        <Button variant="outline-secondary" size="sm" className="me-2" onClick={loadEmails}>
-          🔄 更新
+        <Button 
+          variant="outline-primary" 
+          size="sm" 
+          className="me-2"
+          onClick={selectedEmails.size === emails.length ? clearSelection : selectAllEmails}
+        >
+          {selectedEmails.size === 0 ? '☐ すべて選択' : '☑ 選択解除'}
+        </Button>
+        <Button 
+          variant="outline-danger" 
+          size="sm" 
+          className="me-2"
+          disabled={selectedEmails.size === 0}
+          onClick={deleteSelectedEmails}
+        >
+          🗑️ 削除 ({selectedEmails.size})
         </Button>
         <Form.Control
           type="search"
@@ -328,10 +445,10 @@ function WebMailApp() {
       {error && <Alert variant="danger" className="m-2 flex-shrink-0">{error}</Alert>}
 
       {/* メインコンテンツ */}
-      <Row className="g-0 flex-grow-1" style={{ minHeight: 0 }}>
+      <div className="d-flex flex-grow-1" style={{ minHeight: 0, overflow: 'hidden' }}>
         {/* サイドバー */}
-        <Col xs={12} md={3} lg={2} className="bg-light d-flex flex-column sidebar-divider" style={{ overflow: 'hidden', minHeight: 0, height: '100%' }}>
-          <div className="sidebar-scroll" style={{ overflowY: 'auto', flex: 1, minHeight: 0, scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+        <div className="bg-light sidebar-divider" style={{ width: '170px', overflow: 'hidden', minHeight: 0, height: '100%', flexShrink: 0 }}>
+          <div className="sidebar-scroll" style={{ overflowY: 'auto', flex: 1, minHeight: 0, scrollbarWidth: 'none', msOverflowStyle: 'none', height: '100%' }}>
             {accountEmail && (
               <div className="p-2 fw-bold border-bottom text-muted small text-truncate">
                 {accountEmail}
@@ -359,10 +476,10 @@ function WebMailApp() {
               </ListGroup>
             )}
           </div>
-        </Col>
+        </div>
 
         {/* メール一覧 */}
-        <Col xs={12} md={4} lg={3} className="d-flex flex-column" style={{ overflow: 'hidden', minHeight: 0, height: '100%' }}>
+        <div className="d-flex flex-column" style={{ width: `${emailListWidth}%`, overflow: 'hidden', minHeight: 0, height: '100%', minWidth: '200px' }}>
           {loading ? (
             <div className="text-center p-3 d-flex align-items-center justify-content-center" style={{ flex: 1 }}>
               <Spinner animation="border" />
@@ -380,18 +497,32 @@ function WebMailApp() {
                     email={email}
                     isSelected={selectedEmail?.uid === email.uid}
                     onSelect={loadEmailDetail}
+                    isCheckboxSelected={selectedEmails.has(email.uid)}
+                    onToggleCheckbox={toggleEmailSelection}
                   />
                 ))}
               </ListGroup>
             </div>
           )}
-        </Col>
+        </div>
+
+        {/* リサイザー */}
+        <div
+          onMouseDown={handleResizerMouseDown}
+          style={{
+            width: '6px',
+            backgroundColor: isResizing ? '#0d6efd' : '#ddd',
+            cursor: 'col-resize',
+            flexShrink: 0,
+            transition: isResizing ? 'none' : 'background-color 0.2s',
+          }}
+        />
 
         {/* メール詳細 */}
-        <Col xs={12} md={5} lg={7} className="d-flex flex-column" style={{ overflow: 'hidden', minHeight: 0, height: '100%' }}>
+        <div className="d-flex flex-column" style={{ flex: 1, overflow: 'hidden', minHeight: 0, height: '100%' }}>
           <EmailDetailPane email={selectedEmail} loading={loadingEmail} />
-        </Col>
-      </Row>
+        </div>
+      </div>
     </Container>
   );
 }
